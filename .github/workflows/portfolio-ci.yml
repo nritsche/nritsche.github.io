@@ -7,8 +7,11 @@ on:
     - cron: '23 4 * * 1'
 permissions:
   contents: read
+concurrency:
+  group: portfolio-pages
+  cancel-in-progress: false
 jobs:
-  scan:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,3 +20,30 @@ jobs:
           persist-credentials: false
       - name: Scan Git history
         run: docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git /repo --redact --exit-code 1
+      - name: Generate public index
+        run: |
+          python3 scripts/portfolio_index.py
+          cp index.html site/
+      - name: Scan deployment output
+        run: docker run --rm -v "$PWD/site:/site:ro" zricethezav/gitleaks:v8.24.3 dir /site --redact --exit-code 1
+      - name: Validate output
+        run: |
+          python3 -c "import json; d=json.load(open('site/contributions.json')); assert d['items']; assert all(x['url'].startswith('https://github.com/'+x['repo']+'/') for x in d['items'])"
+          python3 -c "import re; from pathlib import Path; Path('/tmp/portfolio.js').write_text(re.search(r'<script>(.*?)</script>',Path('site/index.html').read_text(),re.S)[1])"
+          node --check /tmp/portfolio.js
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
