@@ -21,6 +21,8 @@ jobs:
       - name: Scan Git history
         run: docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git /repo --redact --exit-code 1
       - name: Generate public index
+        env:
+          PORTFOLIO_GITHUB_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/portfolio_index.py
           cp index.html site/
