@@ -57,11 +57,13 @@ jobs:
             const browser = await chromium.launch();
             try {
               for (const path of ['/', '/contributions.html']) {
-                const page = await browser.newPage();
-                await page.goto('http://localhost:8765'+path);
+                const context = await browser.newContext();
+                const page = await context.newPage();
+                const response = await page.goto('http://localhost:8765'+path);
+                if (!response || !response.ok()) throw Error('Page unavailable: '+path);
                 const result = await new AxeBuilder({page}).analyze();
                 if (result.violations.length) throw Error(JSON.stringify(result.violations.map(v=>({id:v.id, nodes:v.nodes.map(n=>n.target)}))));
-                await page.close();
+                await context.close();
               }
             } finally { await browser.close(); }
           })().catch(e=>{console.error(e);process.exitCode=1});
