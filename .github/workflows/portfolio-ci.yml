@@ -33,6 +33,23 @@ jobs:
           python3 -c "import json; d=json.load(open('site/contributions.json')); assert d['items']; assert all(x['url'].startswith('https://github.com/'+x['repo']+'/') for x in d['items'])"
           python3 -c "import re; from pathlib import Path; Path('/tmp/portfolio.js').write_text(re.search(r'<script>(.*?)</script>',Path('site/index.html').read_text(),re.S)[1])"
           node --check /tmp/portfolio.js
+          python3 - <<'PY'
+          import json, re, xml.etree.ElementTree as ET
+          from pathlib import Path
+          h = Path('site/index.html').read_text()
+          assert 'rel="canonical"' in h
+          assert json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', h)[1])['mainEntity']['name'] == 'Rick Nitsche'
+          ET.parse('site/sitemap.xml')
+          assert Path('site/robots.txt').is_file()
+          assert Path('site/contributions.html').is_file()
+          PY
+      - name: Accessibility checks
+        run: |
+          npm install --no-save --package-lock=false @axe-core/cli@4.10.2
+          python3 -m http.server 8765 --directory site >/tmp/portfolio-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          npx axe http://localhost:8765/ http://localhost:8765/contributions.html --exit
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
