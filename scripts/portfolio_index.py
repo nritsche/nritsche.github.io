@@ -44,3 +44,18 @@ for repo in ('kotekan/kotekan','radiocosmology/caput','radiocosmology/draco','ch
 assert all(x['repo'].casefold() not in EXCLUDED_REPOSITORIES for x in items)
 Path('site').mkdir(exist_ok=True)
 Path('site/contributions.json').write_text(json.dumps(dict(updated=datetime.now(timezone.utc).isoformat(),items=sorted(items,key=lambda x:x['date'],reverse=True))))
+
+# Static, crawlable contribution archive. Escape all external text.
+from html import escape
+from urllib.parse import urlsplit
+base = 'https://nritsche.github.io/'
+links = []
+for item in sorted(items, key=lambda x: x['date'], reverse=True):
+    url = item['url']
+    parsed = urlsplit(url)
+    if parsed.scheme != 'https' or parsed.netloc != 'github.com' or not parsed.path.startswith('/'+item['repo']+'/'):
+        raise RuntimeError('Unexpected contribution URL')
+    links.append('<li><a href="'+escape(url, quote=True)+'">'+escape(item['title'])+'</a> — '+escape(item['repo'])+' · '+escape(item['date'])+'</li>')
+Path('site/contributions.html').write_text('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Public open-source contributions | Rick Nitsche</title><meta name="description" content="Public GitHub pull requests and issues by Rick Nitsche."><link rel="canonical" href="'+base+'contributions.html"><style>body{color-scheme:light dark;font:16px/1.6 system-ui;max-width:900px;margin:2rem auto;padding:0 1rem}li{margin:.5rem 0}</style></head><body><main><a href="/">Rick Nitsche — portfolio</a><h1>Public open-source contributions</h1><ul>'+''.join(links)+'</ul></main></body></html>',encoding='utf-8')
+Path('site/robots.txt').write_text('User-agent: *\nAllow: /\nSitemap: '+base+'sitemap.xml\n')
+Path('site/sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'+base+'</loc></url><url><loc>'+base+'contributions.html</loc></url></urlset>')
