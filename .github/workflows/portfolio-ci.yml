@@ -33,6 +33,7 @@ jobs:
           python3 -c "import json; d=json.load(open('site/contributions.json')); assert d['items']; assert all(x['url'].startswith('https://github.com/'+x['repo']+'/') for x in d['items'])"
           python3 -c "import re; from pathlib import Path; Path('/tmp/portfolio.js').write_text(re.search(r'<script>(.*?)</script>',Path('site/index.html').read_text(),re.S)[1])"
           node --check /tmp/portfolio.js
+          python3 scripts/check_seo_metadata.py
           python3 - <<'PY'
           import json, re, xml.etree.ElementTree as ET
           from pathlib import Path
