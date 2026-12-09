@@ -5,6 +5,7 @@ def get(path):
     req=urllib.request.Request('https://api.github.com/'+path,headers={'Accept':'application/vnd.github+json','User-Agent':'public-portfolio-index'})
     with urllib.request.urlopen(req,timeout=30) as r:
         return json.load(r)
+EXCLUDED_REPOSITORIES = {'nritsche/premieretimelineprep'}
 items=[]
 repos={}
 for kind in ('pr','issue'):
@@ -14,6 +15,8 @@ for kind in ('pr','issue'):
         if data.get('incomplete_results') or data['total_count']>1000: raise RuntimeError('Incomplete search')
         for x in data['items']:
             repo=x['repository_url'].removeprefix('https://api.github.com/repos/')
+            if repo.casefold() in EXCLUDED_REPOSITORIES:
+                continue
             if repo not in repos:
                 repos[repo]=get('repos/'+repo)
             meta=repos[repo]
@@ -25,5 +28,6 @@ for kind in ('pr','issue'):
 for repo in ('kotekan/kotekan','radiocosmology/caput','radiocosmology/draco','chime-experiment/comet','chime-experiment/coco'):
     meta=repos.get(repo) or get('repos/'+repo)
     if meta.get('private') is not False or meta.get('visibility')!='public': raise RuntimeError('Curated repository is not public')
+assert all(x['repo'].casefold() not in EXCLUDED_REPOSITORIES for x in items)
 Path('site').mkdir(exist_ok=True)
 Path('site/contributions.json').write_text(json.dumps(dict(updated=datetime.now(timezone.utc).isoformat(),items=sorted(items,key=lambda x:x['date'],reverse=True))))
